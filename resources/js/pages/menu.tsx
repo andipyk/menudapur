@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { menu } from '@/routes';
-import { type BreadcrumbItem } from '@/types';
+import { type BreadcrumbItem, type MenuItem, type VisibilitySchedule } from '@/types';
 import { Head } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
@@ -40,6 +41,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MenuVisibilityBadge } from '@/components/menu/menu-visibility-badge';
+import { DailyMenuCalendar } from '@/components/menu/daily-menu-calendar';
+import { MenuScheduleDialog } from '@/components/menu/menu-schedule-dialog';
+import { MenuAvailabilitySelector } from '@/components/menu/menu-availability-selector';
 import { 
     Plus, 
     Search, 
@@ -70,48 +75,112 @@ const breadcrumbs: BreadcrumbItem[] = [
 const mockMenuItems = [
     {
         id: 1,
-        name: 'Grilled Salmon',
-        description: 'Fresh Atlantic salmon grilled to perfection with herbs',
-        price: 24.99,
+        name: 'Nasi Goreng Spesial',
+        description: 'Nasi goreng dengan telur, ayam, dan sayuran segar',
+        price: 25000,
         category_id: 1,
         is_best_seller: true,
+        is_visible: true,
+        availability_type: 'always' as const,
         created_at: '2024-01-15',
     },
     {
         id: 2,
-        name: 'Caesar Salad',
-        description: 'Crisp romaine lettuce with parmesan cheese and croutons',
-        price: 12.99,
-        category_id: 2,
+        name: 'Soto Ayam',
+        description: 'Soto ayam dengan kuah kuning yang segar dan nikmat',
+        price: 20000,
+        category_id: 1,
         is_best_seller: false,
+        is_visible: true,
+        availability_type: 'scheduled' as const,
+        visibility_schedule: [
+            { date: '2025-01-24', is_visible: true },
+            { date: '2025-01-25', is_visible: true },
+            { date: '2025-01-26', is_visible: false },
+            { date: '2025-01-27', is_visible: true },
+            { date: '2025-01-28', is_visible: false },
+        ],
         created_at: '2024-01-20',
     },
     {
         id: 3,
-        name: 'Margherita Pizza',
-        description: 'Classic pizza with tomato sauce, mozzarella, and basil',
-        price: 18.99,
-        category_id: 3,
-        is_best_seller: true,
+        name: 'Gado-Gado',
+        description: 'Sayuran segar dengan saus kacang yang lezat',
+        price: 18000,
+        category_id: 2,
+        is_best_seller: false,
+        is_visible: false,
+        availability_type: 'hidden' as const,
         created_at: '2024-02-01',
     },
     {
         id: 4,
-        name: 'Chocolate Cake',
-        description: 'Rich chocolate cake with vanilla ice cream',
-        price: 8.99,
-        category_id: 4,
-        is_best_seller: false,
+        name: 'Rendang Daging',
+        description: 'Daging sapi yang dimasak dengan bumbu rempah khas Padang',
+        price: 35000,
+        category_id: 1,
+        is_best_seller: true,
+        is_visible: true,
+        availability_type: 'scheduled' as const,
+        visibility_schedule: [
+            { date: '2025-01-24', is_visible: false },
+            { date: '2025-01-25', is_visible: true },
+            { date: '2025-01-26', is_visible: true },
+            { date: '2025-01-27', is_visible: false },
+            { date: '2025-01-28', is_visible: true },
+        ],
         created_at: '2024-02-10',
     },
     {
         id: 5,
-        name: 'Cappuccino',
-        description: 'Perfectly brewed coffee with steamed milk foam',
-        price: 4.99,
+        name: 'Es Teh Manis',
+        description: 'Teh manis dingin yang menyegarkan',
+        price: 8000,
         category_id: 5,
         is_best_seller: true,
+        is_visible: true,
+        availability_type: 'always' as const,
         created_at: '2024-02-15',
+    },
+    {
+        id: 6,
+        name: 'Ayam Bakar',
+        description: 'Ayam bakar dengan bumbu kecap yang meresap',
+        price: 28000,
+        category_id: 1,
+        is_best_seller: false,
+        is_visible: true,
+        availability_type: 'scheduled' as const,
+        visibility_schedule: [
+            { date: '2025-01-24', is_visible: true },
+            { date: '2025-01-25', is_visible: false },
+            { date: '2025-01-26', is_visible: true },
+            { date: '2025-01-27', is_visible: true },
+            { date: '2025-01-28', is_visible: false },
+        ],
+        created_at: '2024-02-20',
+    },
+    {
+        id: 7,
+        name: 'Tempe Goreng',
+        description: 'Tempe goreng renyah dengan sambal terasi',
+        price: 12000,
+        category_id: 2,
+        is_best_seller: false,
+        is_visible: false,
+        availability_type: 'hidden' as const,
+        created_at: '2024-02-25',
+    },
+    {
+        id: 8,
+        name: 'Es Jeruk',
+        description: 'Jeruk segar dengan es batu yang menyegarkan',
+        price: 10000,
+        category_id: 5,
+        is_best_seller: false,
+        is_visible: true,
+        availability_type: 'always' as const,
+        created_at: '2024-03-01',
     },
 ];
 
@@ -119,18 +188,18 @@ const mockMenuItems = [
 const mockCategories = [
     {
         id: 1,
-        name: 'Main Course',
+        name: 'Makanan Utama',
         icon: 'ChefHat',
         color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
-        menu_count: 1,
+        menu_count: 4,
         created_at: '2024-01-15',
     },
     {
         id: 2,
-        name: 'Salads',
+        name: 'Makanan Pendamping',
         icon: 'Apple',
         color: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-        menu_count: 1,
+        menu_count: 2,
         created_at: '2024-01-20',
     },
     {
@@ -138,23 +207,23 @@ const mockCategories = [
         name: 'Pizza',
         icon: 'Pizza',
         color: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
-        menu_count: 1,
+        menu_count: 0,
         created_at: '2024-02-01',
     },
     {
         id: 4,
-        name: 'Desserts',
+        name: 'Dessert',
         icon: 'IceCream',
         color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
-        menu_count: 1,
+        menu_count: 0,
         created_at: '2024-02-10',
     },
     {
         id: 5,
-        name: 'Beverages',
+        name: 'Minuman',
         icon: 'Coffee',
         color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
-        menu_count: 1,
+        menu_count: 2,
         created_at: '2024-02-15',
     },
 ];
@@ -185,6 +254,8 @@ export default function Menu() {
         price: '',
         category_id: '',
         is_best_seller: false,
+        is_visible: true,
+        availability_type: 'always' as const,
     });
     const [menuFormErrors, setMenuFormErrors] = useState<any>({});
 
@@ -202,6 +273,13 @@ export default function Menu() {
         color: '',
     });
     const [categoryFormErrors, setCategoryFormErrors] = useState<any>({});
+
+    // Daily menu and visibility state
+    const [selectedDate, setSelectedDate] = useState(() => {
+        return new Date().toISOString().split('T')[0];
+    });
+    const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
+    const [selectedMenuItemForSchedule, setSelectedMenuItemForSchedule] = useState<MenuItem | null>(null);
 
     // Filter menu items based on search query
     const filteredMenuItems = menuItems.filter(item =>
@@ -223,6 +301,8 @@ export default function Menu() {
             price: '',
             category_id: '',
             is_best_seller: false,
+            is_visible: true,
+            availability_type: 'always' as const,
         });
         setMenuFormErrors({});
         setIsAddMenuDialogOpen(true);
@@ -236,6 +316,8 @@ export default function Menu() {
             price: item.price.toString(),
             category_id: item.category_id.toString(),
             is_best_seller: item.is_best_seller,
+            is_visible: item.is_visible,
+            availability_type: item.availability_type,
         });
         setMenuFormErrors({});
         setIsEditMenuDialogOpen(true);
@@ -288,6 +370,8 @@ export default function Menu() {
                 price: parseFloat(menuFormData.price),
                 category_id: parseInt(menuFormData.category_id),
                 is_best_seller: menuFormData.is_best_seller,
+                is_visible: menuFormData.is_visible,
+                availability_type: menuFormData.availability_type,
                 created_at: new Date().toISOString().split('T')[0],
             };
             setMenuItems([...menuItems, newMenuItem]);
@@ -301,7 +385,9 @@ export default function Menu() {
                         description: menuFormData.description, 
                         price: parseFloat(menuFormData.price),
                         category_id: parseInt(menuFormData.category_id),
-                        is_best_seller: menuFormData.is_best_seller
+                        is_best_seller: menuFormData.is_best_seller,
+                        is_visible: menuFormData.is_visible,
+                        availability_type: menuFormData.availability_type,
                     }
                     : item
             );
@@ -315,6 +401,8 @@ export default function Menu() {
             price: '',
             category_id: '',
             is_best_seller: false,
+            is_visible: true,
+            availability_type: 'always' as const,
         });
         setMenuFormErrors({});
     };
@@ -434,10 +522,61 @@ export default function Menu() {
     };
 
     const formatPrice = (price: number) => {
-        return new Intl.NumberFormat('en-US', {
+        return new Intl.NumberFormat('id-ID', {
             style: 'currency',
-            currency: 'USD',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
         }).format(price);
+    };
+
+    // Visibility helper functions
+    const isMenuItemVisibleOnDate = (item: MenuItem, date: string) => {
+        if (item.availability_type === 'always') {
+            return item.is_visible;
+        }
+        if (item.availability_type === 'hidden') {
+            return false;
+        }
+        if (item.availability_type === 'scheduled' && item.visibility_schedule) {
+            const scheduleItem = item.visibility_schedule.find(s => s.date === date);
+            return scheduleItem ? scheduleItem.is_visible : false;
+        }
+        return false;
+    };
+
+    const getMenuItemsForDate = (date: string) => {
+        return menuItems.filter(item => isMenuItemVisibleOnDate(item, date));
+    };
+
+    const toggleMenuItemVisibility = (item: MenuItem) => {
+        const updatedItems = menuItems.map(menuItem =>
+            menuItem.id === item.id
+                ? {
+                    ...menuItem,
+                    is_visible: !menuItem.is_visible,
+                    availability_type: !menuItem.is_visible ? 'always' : 'hidden'
+                }
+                : menuItem
+        );
+        setMenuItems(updatedItems);
+    };
+
+    const handleScheduleMenuItem = (item: MenuItem) => {
+        setSelectedMenuItemForSchedule(item);
+        setIsScheduleDialogOpen(true);
+    };
+
+    const handleSaveSchedule = (item: MenuItem, schedule: VisibilitySchedule[]) => {
+        const updatedItems = menuItems.map(menuItem =>
+            menuItem.id === item.id
+                ? {
+                    ...menuItem,
+                    availability_type: schedule.length > 0 ? 'scheduled' : 'always',
+                    visibility_schedule: schedule
+                }
+                : menuItem
+        );
+        setMenuItems(updatedItems);
     };
 
     const EmptyMenuState = () => (
@@ -498,8 +637,9 @@ export default function Menu() {
 
                 {/* Tabs */}
                 <Tabs defaultValue="menu" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
+                    <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="menu">Restaurant Menu</TabsTrigger>
+                        <TabsTrigger value="daily">Daily Menu</TabsTrigger>
                         <TabsTrigger value="categories">Menu Categories</TabsTrigger>
                     </TabsList>
 
@@ -543,6 +683,7 @@ export default function Menu() {
                                             <TableHead>Price</TableHead>
                                             <TableHead>Category</TableHead>
                                             <TableHead>Status</TableHead>
+                                            <TableHead>Visibility</TableHead>
                                             <TableHead>Created</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
@@ -580,6 +721,16 @@ export default function Menu() {
                                                             </Badge>
                                                         )}
                                                     </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center space-x-2">
+                                                            <MenuVisibilityBadge availabilityType={item.availability_type} />
+                                                            <Switch
+                                                                checked={item.is_visible}
+                                                                onCheckedChange={() => toggleMenuItemVisibility(item)}
+                                                                className="ml-2"
+                                                            />
+                                                        </div>
+                                                    </TableCell>
                                                     <TableCell>{item.created_at}</TableCell>
                                                     <TableCell className="text-right">
                                                         <div className="flex items-center justify-end space-x-2">
@@ -589,6 +740,14 @@ export default function Menu() {
                                                                 onClick={() => handleViewMenuItem(item)}
                                                             >
                                                                 <Eye className="h-4 w-4" />
+                                                            </Button>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => handleScheduleMenuItem(item)}
+                                                                title="Schedule availability"
+                                                            >
+                                                                <Calendar className="h-4 w-4" />
                                                             </Button>
                                                             <Button
                                                                 variant="ghost"
@@ -615,6 +774,128 @@ export default function Menu() {
                         ) : (
                             <EmptyMenuState />
                         )}
+                    </TabsContent>
+
+                    {/* Daily Menu Tab */}
+                    <TabsContent value="daily" className="space-y-6">
+                        {/* Daily Menu Header */}
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-xl font-semibold">Daily Menu</h2>
+                                <p className="text-muted-foreground">
+                                    View and manage menu items for specific dates
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Date Picker */}
+                        <div className="flex items-center space-x-4">
+                            <DailyMenuCalendar
+                                selectedDate={selectedDate}
+                                onDateChange={setSelectedDate}
+                                className="max-w-sm"
+                            />
+                            <div className="flex-1">
+                                <Card>
+                                    <CardContent className="p-4">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <h3 className="font-semibold">
+                                                    Menu for {new Date(selectedDate).toLocaleDateString('id-ID', {
+                                                        weekday: 'long',
+                                                        year: 'numeric',
+                                                        month: 'long',
+                                                        day: 'numeric'
+                                                    })}
+                                                </h3>
+                                                <p className="text-sm text-muted-foreground">
+                                                    {getMenuItemsForDate(selectedDate).length} items available
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        </div>
+
+                        {/* Daily Menu Items */}
+                        {(() => {
+                            const dailyMenuItems = getMenuItemsForDate(selectedDate);
+                            const groupedByCategory = dailyMenuItems.reduce((acc, item) => {
+                                const category = getCategoryById(item.category_id);
+                                const categoryName = category ? category.name : 'Uncategorized';
+                                if (!acc[categoryName]) {
+                                    acc[categoryName] = [];
+                                }
+                                acc[categoryName].push(item);
+                                return acc;
+                            }, {} as Record<string, MenuItem[]>);
+
+                            if (dailyMenuItems.length === 0) {
+                                return (
+                                    <div className="flex flex-col items-center justify-center py-12">
+                                        <Utensils className="h-12 w-12 text-muted-foreground mb-4" />
+                                        <h3 className="text-lg font-semibold mb-2">No menu items for this date</h3>
+                                        <p className="text-muted-foreground text-center mb-4">
+                                            No menu items are scheduled to be available on {new Date(selectedDate).toLocaleDateString('id-ID')}
+                                        </p>
+                                        <Button onClick={() => {
+                                            // Switch to menu tab to add items
+                                            const menuTab = document.querySelector('[data-state="inactive"][value="menu"]') as HTMLElement;
+                                            if (menuTab) menuTab.click();
+                                        }}>
+                                            <Plus className="h-4 w-4 mr-2" />
+                                            Add Menu Items
+                                        </Button>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="space-y-6">
+                                    {Object.entries(groupedByCategory).map(([categoryName, items]) => {
+                                        const category = categories.find(cat => cat.name === categoryName);
+                                        const IconComponent = category ? getIconComponent(category.icon) : Utensils;
+                                        
+                                        return (
+                                            <Card key={categoryName}>
+                                                <CardHeader className="pb-3">
+                                                    <CardTitle className="text-base flex items-center">
+                                                        <IconComponent className="h-4 w-4 mr-2 text-muted-foreground" />
+                                                        {categoryName}
+                                                        <Badge variant="outline" className="ml-2">
+                                                            {items.length} items
+                                                        </Badge>
+                                                    </CardTitle>
+                                                </CardHeader>
+                                                <CardContent>
+                                                    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                                        {items.map((item) => (
+                                                            <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg">
+                                                                <div className="flex-1">
+                                                                    <div className="font-medium">{item.name}</div>
+                                                                    <div className="text-sm text-muted-foreground">{item.description}</div>
+                                                                    <div className="text-sm font-semibold text-primary">{formatPrice(item.price)}</div>
+                                                                </div>
+                                                                <div className="flex items-center space-x-2 ml-3">
+                                                                    {item.is_best_seller && (
+                                                                        <Badge variant="secondary" className="text-xs">
+                                                                            <Star className="h-3 w-3 mr-1" />
+                                                                            Best Seller
+                                                                        </Badge>
+                                                                    )}
+                                                                    <MenuVisibilityBadge availabilityType={item.availability_type} />
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </CardContent>
+                                            </Card>
+                                        );
+                                    })}
+                                </div>
+                            );
+                        })()}
                     </TabsContent>
 
                     {/* Menu Categories Tab */}
@@ -785,6 +1066,17 @@ export default function Menu() {
                                 />
                                 <Label htmlFor="best-seller">Best Seller</Label>
                             </div>
+                            
+                            {/* Menu Availability Selector */}
+                            <MenuAvailabilitySelector
+                                value={menuFormData.availability_type}
+                                isVisible={menuFormData.is_visible}
+                                onChange={(type, visible) => setMenuFormData({
+                                    ...menuFormData, 
+                                    availability_type: type, 
+                                    is_visible: visible
+                                })}
+                            />
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setIsAddMenuDialogOpen(false)}>
@@ -878,6 +1170,17 @@ export default function Menu() {
                                 />
                                 <Label htmlFor="edit-best-seller">Best Seller</Label>
                             </div>
+                            
+                            {/* Menu Availability Selector */}
+                            <MenuAvailabilitySelector
+                                value={menuFormData.availability_type}
+                                isVisible={menuFormData.is_visible}
+                                onChange={(type, visible) => setMenuFormData({
+                                    ...menuFormData, 
+                                    availability_type: type, 
+                                    is_visible: visible
+                                })}
+                            />
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setIsEditMenuDialogOpen(false)}>
@@ -1275,6 +1578,14 @@ export default function Menu() {
                         )}
                     </SheetContent>
                 </Sheet>
+
+                {/* Menu Schedule Dialog */}
+                <MenuScheduleDialog
+                    isOpen={isScheduleDialogOpen}
+                    onClose={() => setIsScheduleDialogOpen(false)}
+                    menuItem={selectedMenuItemForSchedule}
+                    onSave={handleSaveSchedule}
+                />
             </div>
         </AppLayout>
     );

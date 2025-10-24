@@ -41,3 +41,23 @@ export interface User {
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
 }
+
+export interface VisibilitySchedule {
+    date: string; // YYYY-MM-DD format
+    is_visible: boolean;
+}
+
+export type MenuAvailabilityType = 'always' | 'scheduled' | 'hidden';
+
+export interface MenuItem {
+    id: number;
+    name: string;
+    description: string;
+    price: number;
+    category_id: number;
+    is_best_seller: boolean;
+    is_visible: boolean; // New: default visibility
+    availability_type: MenuAvailabilityType; // New
+    visibility_schedule?: VisibilitySchedule[]; // New
+    created_at: string;
+}
