@@ -49,6 +49,16 @@ export interface VisibilitySchedule {
 
 export type MenuAvailabilityType = 'always' | 'scheduled' | 'hidden';
 
+export interface MenuStock {
+    menu_id: number;
+    date: string; // YYYY-MM-DD format
+    daily_quota: number;
+    sold_count: number;
+    remaining_count: number;
+    is_sold_out: boolean;
+    auto_close_enabled: boolean;
+}
+
 export interface MenuItem {
     id: number;
     name: string;
@@ -59,5 +69,6 @@ export interface MenuItem {
     is_visible: boolean; // New: default visibility
     availability_type: MenuAvailabilityType; // New
     visibility_schedule?: VisibilitySchedule[]; // New
+    stock?: MenuStock; // New: optional stock data
     created_at: string;
 }

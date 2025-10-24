@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { orders } from '@/routes';
-import { type BreadcrumbItem } from '@/types';
+import { type BreadcrumbItem, type MenuStock } from '@/types';
 import { Head } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,8 +44,15 @@ import {
     ChefHat,
     Filter,
     TrendingUp,
-    Package
+    Package,
+    AlertTriangle
 } from 'lucide-react';
+import { 
+    deductStock, 
+    getStockForMenuItem as getStockForMenuItemUtil, 
+    isMenuItemOrderable,
+    getStockStatusText 
+} from '@/lib/stock-utils';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -262,8 +269,58 @@ const mockOrders = [
     }
 ];
 
+// Mock stock data for orders page
+const mockOrderStocks: MenuStock[] = [
+    {
+        menu_id: 1,
+        date: '2025-01-24',
+        daily_quota: 25,
+        sold_count: 10,
+        remaining_count: 15,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 2,
+        date: '2025-01-24',
+        daily_quota: 30,
+        sold_count: 30,
+        remaining_count: 0,
+        is_sold_out: true,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 3,
+        date: '2025-01-24',
+        daily_quota: 20,
+        sold_count: 3,
+        remaining_count: 17,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 4,
+        date: '2025-01-24',
+        daily_quota: 15,
+        sold_count: 2,
+        remaining_count: 13,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 5,
+        date: '2025-01-24',
+        daily_quota: 50,
+        sold_count: 45,
+        remaining_count: 5,
+        is_sold_out: false,
+        auto_close_enabled: true
+    }
+];
+
 export default function Orders() {
     const [orders, setOrders] = useState(mockOrders);
+    const [menuStocks, setMenuStocks] = useState<MenuStock[]>(mockOrderStocks);
     const [selectedOrder, setSelectedOrder] = useState<any>(null);
     const [isOrderDetailSheetOpen, setIsOrderDetailSheetOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -331,6 +388,51 @@ export default function Orders() {
         setOrders(orders.map(order => 
             order.id === orderId ? { ...order, status: newStatus } : order
         ));
+    };
+
+    // Stock management functions
+    const getMenuItemStock = (menuId: number): MenuStock | undefined => {
+        const today = new Date().toISOString().split('T')[0];
+        return getStockForMenuItemUtil(menuId, today, menuStocks);
+    };
+
+    const handleOrderConfirmation = (orderId: string) => {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+
+        // Check stock availability before confirming
+        const stockIssues: string[] = [];
+        
+        order.items.forEach((item: any) => {
+            const stock = getMenuItemStock(item.menu_id);
+            if (stock && stock.remaining_count < item.quantity) {
+                stockIssues.push(`${item.menu_name}: Hanya ${stock.remaining_count} tersisa, dibutuhkan ${item.quantity}`);
+            }
+        });
+
+        if (stockIssues.length > 0) {
+            alert(`Stok tidak mencukupi:\n${stockIssues.join('\n')}`);
+            return;
+        }
+
+        // Deduct stock and confirm order
+        setMenuStocks(prevStocks => 
+            prevStocks.map(stock => {
+                const orderItem = order.items.find((item: any) => item.menu_id === stock.menu_id);
+                if (orderItem) {
+                    return deductStock(stock, orderItem.quantity);
+                }
+                return stock;
+            })
+        );
+
+        handleStatusChange(orderId, 'confirmed');
+    };
+
+    const isItemAvailable = (menuId: number, quantity: number): boolean => {
+        const stock = getMenuItemStock(menuId);
+        if (!stock) return true; // No quota set, always available
+        return stock.remaining_count >= quantity && !stock.is_sold_out;
     };
 
     const formatCurrency = (amount: number) => {
@@ -581,7 +683,7 @@ export default function Orders() {
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                onClick={() => handleStatusChange(order.id, 'confirmed')}
+                                                                onClick={() => handleOrderConfirmation(order.id)}
                                                             >
                                                                 Konfirmasi
                                                             </Button>
@@ -698,21 +800,62 @@ export default function Orders() {
                                     </CardHeader>
                                     <CardContent>
                                         <div className="space-y-3">
-                                            {selectedOrder.items.map((item: any, index: number) => (
-                                                <div key={index} className="flex items-center justify-between py-2 border-b last:border-b-0">
-                                                    <div className="flex-1">
-                                                        <div className="font-medium">{item.menu_name}</div>
-                                                        <div className="text-sm text-muted-foreground">
-                                                            {formatCurrency(item.price * 1000)} × {item.quantity}
+                                            {selectedOrder.items.map((item: any, index: number) => {
+                                                const stock = getMenuItemStock(item.menu_id);
+                                                const isAvailable = isItemAvailable(item.menu_id, item.quantity);
+                                                return (
+                                                    <div key={index} className="flex items-center justify-between py-2 border-b last:border-b-0">
+                                                        <div className="flex-1">
+                                                            <div className="font-medium flex items-center gap-2">
+                                                                {item.menu_name}
+                                                                {stock && (
+                                                                    <Badge 
+                                                                        variant="outline" 
+                                                                        className={
+                                                                            !isAvailable 
+                                                                                ? 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300'
+                                                                                : stock.remaining_count < stock.daily_quota * 0.2
+                                                                                ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300'
+                                                                                : 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300'
+                                                                        }
+                                                                    >
+                                                                        {!isAvailable ? (
+                                                                            <>
+                                                                                <XCircle className="h-3 w-3 mr-1" />
+                                                                                Stok Habis
+                                                                            </>
+                                                                        ) : stock.remaining_count < stock.daily_quota * 0.2 ? (
+                                                                            <>
+                                                                                <AlertTriangle className="h-3 w-3 mr-1" />
+                                                                                Stok Menipis
+                                                                            </>
+                                                                        ) : (
+                                                                            <>
+                                                                                <Package className="h-3 w-3 mr-1" />
+                                                                                {stock.remaining_count}/{stock.daily_quota} tersisa
+                                                                            </>
+                                                                        )}
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <div className="text-sm text-muted-foreground">
+                                                                {formatCurrency(item.price * 1000)} × {item.quantity}
+                                                            </div>
+                                                            {stock && !isAvailable && (
+                                                                <div className="text-xs text-red-600 flex items-center gap-1 mt-1">
+                                                                    <AlertTriangle className="h-3 w-3" />
+                                                                    Stok tidak mencukupi untuk pesanan ini
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <div className="font-medium">
+                                                                {formatCurrency(item.price * item.quantity * 1000)}
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                    <div className="text-right">
-                                                        <div className="font-medium">
-                                                            {formatCurrency(item.price * item.quantity * 1000)}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                             <Separator />
                                             <div className="flex items-center justify-between py-2">
                                                 <div className="font-semibold">Total</div>
@@ -739,7 +882,7 @@ export default function Orders() {
                                     {selectedOrder.status === 'pending' && (
                                         <Button 
                                             onClick={() => {
-                                                handleStatusChange(selectedOrder.id, 'confirmed');
+                                                handleOrderConfirmation(selectedOrder.id);
                                                 setIsOrderDetailSheetOpen(false);
                                             }}
                                             className="flex-1"

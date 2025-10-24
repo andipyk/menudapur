@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { menu } from '@/routes';
-import { type BreadcrumbItem, type MenuItem, type VisibilitySchedule } from '@/types';
+import { type BreadcrumbItem, type MenuItem, type VisibilitySchedule, type MenuStock, type MenuAvailabilityType } from '@/types';
 import { Head } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,6 +45,16 @@ import { MenuVisibilityBadge } from '@/components/menu/menu-visibility-badge';
 import { DailyMenuCalendar } from '@/components/menu/daily-menu-calendar';
 import { MenuScheduleDialog } from '@/components/menu/menu-schedule-dialog';
 import { MenuAvailabilitySelector } from '@/components/menu/menu-availability-selector';
+import { StockStatusBadge } from '@/components/menu/stock-status-badge';
+import { StockManagementDialog } from '@/components/menu/stock-management-dialog';
+import { StockQuickActions } from '@/components/menu/stock-quick-actions';
+import { StockOverviewCard } from '@/components/menu/stock-overview-card';
+import { 
+    getStockForMenuItem as getStockForMenuItemUtil, 
+    deductStock, 
+    createStockEntry,
+    formatStockDisplay 
+} from '@/lib/stock-utils';
 import { 
     Plus, 
     Search, 
@@ -61,7 +71,10 @@ import {
     Pizza,
     IceCream,
     Wine,
-    Apple
+    Apple,
+    Package,
+    BarChart3,
+    RotateCcw
 } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -184,6 +197,55 @@ const mockMenuItems = [
     },
 ];
 
+// Mock data for menu stocks
+const mockMenuStocks: MenuStock[] = [
+    {
+        menu_id: 1,
+        date: '2025-01-24',
+        daily_quota: 25,
+        sold_count: 10,
+        remaining_count: 15,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 2,
+        date: '2025-01-24',
+        daily_quota: 30,
+        sold_count: 30,
+        remaining_count: 0,
+        is_sold_out: true,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 4,
+        date: '2025-01-24',
+        daily_quota: 20,
+        sold_count: 3,
+        remaining_count: 17,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 5,
+        date: '2025-01-24',
+        daily_quota: 50,
+        sold_count: 45,
+        remaining_count: 5,
+        is_sold_out: false,
+        auto_close_enabled: true
+    },
+    {
+        menu_id: 6,
+        date: '2025-01-24',
+        daily_quota: 15,
+        sold_count: 2,
+        remaining_count: 13,
+        is_sold_out: false,
+        auto_close_enabled: true
+    }
+];
+
 // Mock data for categories
 const mockCategories = [
     {
@@ -241,7 +303,7 @@ const iconMap = {
 
 export default function Menu() {
     // Menu items state
-    const [menuItems, setMenuItems] = useState(mockMenuItems);
+    const [menuItems, setMenuItems] = useState<any[]>(mockMenuItems);
     const [menuSearchQuery, setMenuSearchQuery] = useState('');
     const [selectedMenuItem, setSelectedMenuItem] = useState<any>(null);
     const [isAddMenuDialogOpen, setIsAddMenuDialogOpen] = useState(false);
@@ -258,6 +320,12 @@ export default function Menu() {
         availability_type: 'always' as const,
     });
     const [menuFormErrors, setMenuFormErrors] = useState<any>({});
+
+    // Stock management state
+    const [menuStocks, setMenuStocks] = useState<MenuStock[]>(mockMenuStocks);
+    const [isStockDialogOpen, setIsStockDialogOpen] = useState(false);
+    const [selectedMenuForStock, setSelectedMenuForStock] = useState<MenuItem | null>(null);
+    const [stockFilter, setStockFilter] = useState<'all' | 'available' | 'low' | 'sold-out'>('all');
 
     // Categories state
     const [categories, setCategories] = useState(mockCategories);
@@ -331,6 +399,76 @@ export default function Menu() {
     const handleViewMenuItem = (item: any) => {
         setSelectedMenuItem(item);
         setIsMenuDetailSheetOpen(true);
+    };
+
+    // Stock management handlers
+    const handleSetStockQuota = (menuItem: MenuItem) => {
+        setSelectedMenuForStock(menuItem);
+        setIsStockDialogOpen(true);
+    };
+
+    const handleSaveStock = (stock: MenuStock) => {
+        setMenuStocks(prevStocks => {
+            const existingIndex = prevStocks.findIndex(s => 
+                s.menu_id === stock.menu_id && s.date === stock.date
+            );
+            
+            if (existingIndex >= 0) {
+                // Update existing stock
+                const updated = [...prevStocks];
+                updated[existingIndex] = stock;
+                return updated;
+            } else {
+                // Add new stock
+                return [...prevStocks, stock];
+            }
+        });
+    };
+
+    const handleResetStock = (menuItem: MenuItem) => {
+        setMenuStocks(prevStocks => 
+            prevStocks.map(stock => 
+                stock.menu_id === menuItem.id 
+                    ? { ...stock, sold_count: 0, remaining_count: stock.daily_quota, is_sold_out: false }
+                    : stock
+            )
+        );
+    };
+
+    const handleViewStockHistory = (menuItem: MenuItem) => {
+        // Placeholder for future stock history feature
+        console.log('View stock history for:', menuItem.name);
+    };
+
+    // Get stock for a menu item
+    const getMenuItemStock = (menuItem: MenuItem): MenuStock | undefined => {
+        const today = new Date().toISOString().split('T')[0];
+        return getStockForMenuItemUtil(menuItem.id, today, menuStocks);
+    };
+
+    // Filter menu items based on stock filter
+    const getFilteredMenuItems = () => {
+        let filtered = filteredMenuItems;
+        
+        if (stockFilter !== 'all') {
+            filtered = filtered.filter(item => {
+                const stock = getMenuItemStock(item);
+                if (!stock) return stockFilter === 'available'; // No quota = available
+                
+                switch (stockFilter) {
+                    case 'available':
+                        return !stock.is_sold_out && stock.remaining_count > stock.daily_quota * 0.2;
+                    case 'low':
+                        return !stock.is_sold_out && stock.remaining_count <= stock.daily_quota * 0.2 && stock.remaining_count > 0;
+                    case 'sold-out':
+                        return stock.is_sold_out || stock.remaining_count === 0;
+                    default:
+                        return true;
+                }
+            });
+        }
+        
+        return filtered;
     };
 
     const validateMenuForm = () => {
@@ -637,8 +775,9 @@ export default function Menu() {
 
                 {/* Tabs */}
                 <Tabs defaultValue="menu" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
+                    <TabsList className="grid w-full grid-cols-4">
                         <TabsTrigger value="menu">Restaurant Menu</TabsTrigger>
+                        <TabsTrigger value="stock">Stock Management</TabsTrigger>
                         <TabsTrigger value="daily">Daily Menu</TabsTrigger>
                         <TabsTrigger value="categories">Menu Categories</TabsTrigger>
                     </TabsList>
@@ -682,6 +821,8 @@ export default function Menu() {
                                             <TableHead>Description</TableHead>
                                             <TableHead>Price</TableHead>
                                             <TableHead>Category</TableHead>
+                                            <TableHead>Stock Status</TableHead>
+                                            <TableHead>Remaining</TableHead>
                                             <TableHead>Status</TableHead>
                                             <TableHead>Visibility</TableHead>
                                             <TableHead>Created</TableHead>
@@ -689,9 +830,10 @@ export default function Menu() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {filteredMenuItems.map((item) => {
+                                        {getFilteredMenuItems().map((item) => {
                                             const category = getCategoryById(item.category_id);
                                             const IconComponent = category ? getIconComponent(category.icon) : Utensils;
+                                            const stock = getMenuItemStock(item);
                                             return (
                                                 <TableRow key={item.id}>
                                                     <TableCell>
@@ -711,6 +853,18 @@ export default function Menu() {
                                                                 <IconComponent className="h-3 w-3 mr-1" />
                                                                 {category.name}
                                                             </Badge>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <StockStatusBadge stock={stock} />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {stock ? (
+                                                            <div className="text-sm font-medium">
+                                                                {formatStockDisplay(stock.remaining_count, stock.daily_quota)}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-sm text-muted-foreground">-</span>
                                                         )}
                                                     </TableCell>
                                                     <TableCell>
@@ -749,6 +903,13 @@ export default function Menu() {
                                                             >
                                                                 <Calendar className="h-4 w-4" />
                                                             </Button>
+                                                            <StockQuickActions
+                                                                menuItem={item}
+                                                                stock={stock}
+                                                                onSetQuota={handleSetStockQuota}
+                                                                onResetStock={handleResetStock}
+                                                                onViewHistory={handleViewStockHistory}
+                                                            />
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
@@ -774,6 +935,153 @@ export default function Menu() {
                         ) : (
                             <EmptyMenuState />
                         )}
+                    </TabsContent>
+
+                    {/* Stock Management Tab */}
+                    <TabsContent value="stock" className="space-y-6">
+                        {/* Stock Header */}
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-xl font-semibold">Stock Management</h2>
+                                <p className="text-muted-foreground">
+                                    Monitor and manage inventory quotas for menu items
+                                </p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <Select value={stockFilter} onValueChange={(value: any) => setStockFilter(value)}>
+                                    <SelectTrigger className="w-40">
+                                        <SelectValue placeholder="Filter by status" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Items</SelectItem>
+                                        <SelectItem value="available">Available</SelectItem>
+                                        <SelectItem value="low">Low Stock</SelectItem>
+                                        <SelectItem value="sold-out">Sold Out</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        {/* Stock Overview Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <StockOverviewCard
+                                stocks={menuStocks}
+                                onViewDetails={() => setStockFilter('all')}
+                                onSetQuotas={() => {/* Could open bulk quota dialog */}}
+                            />
+                            
+                            {/* Additional stock cards can be added here */}
+                            <Card>
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                                        <Package className="h-4 w-4" />
+                                        Quick Actions
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="w-full justify-start"
+                                        onClick={() => {/* Bulk reset */}}
+                                    >
+                                        <RotateCcw className="h-4 w-4 mr-2" />
+                                        Reset All Stock
+                                    </Button>
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="w-full justify-start"
+                                        onClick={() => {/* Export stock report */}}
+                                    >
+                                        <BarChart3 className="h-4 w-4 mr-2" />
+                                        Export Report
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Stock Table */}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <Package className="h-5 w-5" />
+                                    Stock Status Overview
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Menu Item</TableHead>
+                                                <TableHead>Category</TableHead>
+                                                <TableHead>Stock Status</TableHead>
+                                                <TableHead>Remaining</TableHead>
+                                                <TableHead>Sold Today</TableHead>
+                                                <TableHead>Daily Quota</TableHead>
+                                                <TableHead className="text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {getFilteredMenuItems().map((item) => {
+                                                const category = getCategoryById(item.category_id);
+                                                const stock = getMenuItemStock(item);
+                                                return (
+                                                    <TableRow key={item.id}>
+                                                        <TableCell>
+                                                            <div className="font-medium">{item.name}</div>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {category && (
+                                                                <Badge className={category.color}>
+                                                                    {category.name}
+                                                                </Badge>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <StockStatusBadge stock={stock} />
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {stock ? (
+                                                                <div className="text-sm font-medium">
+                                                                    {formatStockDisplay(stock.remaining_count, stock.daily_quota)}
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-sm text-muted-foreground">No quota set</span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {stock ? (
+                                                                <div className="text-sm font-medium">{stock.sold_count}</div>
+                                                            ) : (
+                                                                <span className="text-sm text-muted-foreground">-</span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {stock ? (
+                                                                <div className="text-sm font-medium">{stock.daily_quota}</div>
+                                                            ) : (
+                                                                <span className="text-sm text-muted-foreground">-</span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            <StockQuickActions
+                                                                menuItem={item}
+                                                                stock={stock}
+                                                                onSetQuota={handleSetStockQuota}
+                                                                onResetStock={handleResetStock}
+                                                                onViewHistory={handleViewStockHistory}
+                                                            />
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </CardContent>
+                        </Card>
                     </TabsContent>
 
                     {/* Daily Menu Tab */}
@@ -864,13 +1172,13 @@ export default function Menu() {
                                                         <IconComponent className="h-4 w-4 mr-2 text-muted-foreground" />
                                                         {categoryName}
                                                         <Badge variant="outline" className="ml-2">
-                                                            {items.length} items
+                                                            {(items as any[]).length} items
                                                         </Badge>
                                                     </CardTitle>
                                                 </CardHeader>
                                                 <CardContent>
                                                     <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                                                        {items.map((item) => (
+                                                        {(items as any[]).map((item: any) => (
                                                             <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg">
                                                                 <div className="flex-1">
                                                                     <div className="font-medium">{item.name}</div>
@@ -1073,7 +1381,7 @@ export default function Menu() {
                                 isVisible={menuFormData.is_visible}
                                 onChange={(type, visible) => setMenuFormData({
                                     ...menuFormData, 
-                                    availability_type: type, 
+                                    availability_type: type as any, 
                                     is_visible: visible
                                 })}
                             />
@@ -1177,7 +1485,7 @@ export default function Menu() {
                                 isVisible={menuFormData.is_visible}
                                 onChange={(type, visible) => setMenuFormData({
                                     ...menuFormData, 
-                                    availability_type: type, 
+                                    availability_type: type as any, 
                                     is_visible: visible
                                 })}
                             />
@@ -1585,6 +1893,15 @@ export default function Menu() {
                     onClose={() => setIsScheduleDialogOpen(false)}
                     menuItem={selectedMenuItemForSchedule}
                     onSave={handleSaveSchedule}
+                />
+
+                {/* Stock Management Dialog */}
+                <StockManagementDialog
+                    isOpen={isStockDialogOpen}
+                    onClose={() => setIsStockDialogOpen(false)}
+                    menuItem={selectedMenuForStock}
+                    onSave={handleSaveStock}
+                    existingStock={selectedMenuForStock ? getMenuItemStock(selectedMenuForStock) : undefined}
                 />
             </div>
         </AppLayout>
