@@ -72,3 +72,26 @@ export interface MenuItem {
     stock?: MenuStock; // New: optional stock data
     created_at: string;
 }
+
+export interface Business {
+    id: number;
+    slug: string;
+    name: string;
+    description: string;
+    logo?: string;
+}
+
+export interface Category {
+    id: number;
+    name: string;
+    icon: LucideIcon;
+    business_id: number;
+}
+
+export interface CartItem {
+    menuId: number;
+    name: string;
+    price: number;
+    quantity: number;
+    image: string;
+}

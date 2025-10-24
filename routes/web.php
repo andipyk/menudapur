@@ -10,6 +10,12 @@ Route::get('/', function () {
     ]);
 })->name('home');
 
+Route::get('/store/{business}', function ($business) {
+    return Inertia::render('store/[business]', [
+        'business' => $business,
+    ]);
+})->name('store.show');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
