@@ -17,21 +17,60 @@ export const mockBusinesses: Business[] = [
         slug: 'warung-bu-ani',
         name: 'Warung Bu Ani',
         description: 'Masakan rumahan tradisional yang lezat dan terjangkau',
-        logo: '/images/warung-bu-ani-logo.png'
+        logo: '/images/warung-bu-ani-logo.png',
+        whatsapp: '6289686363519',
+        bank_accounts: [
+            {
+                id: 1,
+                bank_name: 'BCA',
+                account_holder: 'Andi Syafrianda',
+                account_number: '1234567890'
+            },
+            {
+                id: 2,
+                bank_name: 'Bank Mandiri',
+                account_holder: 'Andi Syafrianda',
+                account_number: '0987654321'
+            }
+        ]
     },
     {
         id: 2,
         slug: 'warung-mak-sari',
         name: 'Warung Mak Sari',
         description: 'Hidangan nusantara dengan cita rasa autentik',
-        logo: '/images/warung-mak-sari-logo.png'
+        logo: '/images/warung-mak-sari-logo.png',
+        whatsapp: '628986363519',
+        bank_accounts: [
+            {
+                id: 3,
+                bank_name: 'BNI',
+                account_holder: 'Mak Sari',
+                account_number: '5555555555'
+            },
+            {
+                id: 4,
+                bank_name: 'BCA',
+                account_holder: 'Mak Sari',
+                account_number: '4444444444'
+            }
+        ]
     },
     {
         id: 3,
         slug: 'rumah-makan-sederhana',
         name: 'Rumah Makan Sederhana',
         description: 'Makanan sehat dan bergizi untuk keluarga',
-        logo: '/images/rumah-makan-sederhana-logo.png'
+        logo: '/images/rumah-makan-sederhana-logo.png',
+        whatsapp: '6281234567890',
+        bank_accounts: [
+            {
+                id: 5,
+                bank_name: 'BRI',
+                account_holder: 'PT Rumah Makan Sederhana',
+                account_number: '7777777777'
+            }
+        ]
     }
 ];
 

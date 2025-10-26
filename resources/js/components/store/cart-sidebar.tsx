@@ -13,6 +13,7 @@ interface CartSidebarProps {
     onUpdateQuantity: (menuId: number, quantity: number) => void;
     onClearCart: () => void;
     onViewAll: () => void;
+    onCheckout: () => void;
 }
 
 export function CartSidebar({ 
@@ -22,7 +23,8 @@ export function CartSidebar({
     onRemoveItem, 
     onUpdateQuantity, 
     onClearCart,
-    onViewAll 
+    onViewAll,
+    onCheckout
 }: CartSidebarProps) {
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -145,7 +147,10 @@ export function CartSidebar({
                             </Button>
                         </div>
                         
-                        <Button className="w-full h-12 text-lg font-semibold">
+                        <Button 
+                            className="w-full h-12 text-lg font-semibold"
+                            onClick={onCheckout}
+                        >
                             Checkout
                         </Button>
                     </div>

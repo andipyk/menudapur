@@ -79,6 +79,8 @@ export interface Business {
     name: string;
     description: string;
     logo?: string;
+    whatsapp: string;
+    bank_accounts?: BankAccount[];
 }
 
 export interface Category {
@@ -94,4 +96,18 @@ export interface CartItem {
     price: number;
     quantity: number;
     image: string;
+}
+
+export interface CheckoutFormData {
+    customerName: string;
+    customerPhone: string;
+    notes?: string;
+    selectedBankAccountId?: number;
+}
+
+export interface BankAccount {
+    id: number;
+    bank_name: string;
+    account_holder: string;
+    account_number: string;
 }

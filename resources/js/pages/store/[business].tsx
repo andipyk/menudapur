@@ -9,13 +9,15 @@ import { MenuDetailModal } from '@/components/store/menu-detail-modal';
 import { CartSidebar } from '@/components/store/cart-sidebar';
 import { CartButtonMobile } from '@/components/store/cart-button-mobile';
 import { CartSheetMobile } from '@/components/store/cart-sheet-mobile';
+import { CheckoutModal } from '@/components/store/checkout-modal';
 import { 
     getBusinessBySlug, 
     getMenusByBusiness, 
     getCategoriesByBusiness,
     getMenuById 
 } from '@/data/mock-store-data';
-import { type Business, type MenuItem, type Category, type CartItem } from '@/types';
+import { type Business, type MenuItem, type Category, type CartItem, type CheckoutFormData } from '@/types';
+import { formatWhatsAppMessage, generateWhatsAppUrl } from '@/lib/whatsapp';
 
 interface StorePageProps {
     business: string;
@@ -32,6 +34,7 @@ export default function StorePage({ business }: StorePageProps) {
     const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [isCartOpen, setIsCartOpen] = useState(false);
+    const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
 
     // Initialize data
     useEffect(() => {
@@ -97,6 +100,50 @@ export default function StorePage({ business }: StorePageProps) {
     const handleMenuClick = (menuItem: MenuItem) => {
         setSelectedMenuItem(menuItem);
         setIsDetailModalOpen(true);
+    };
+
+    const handleCheckoutClick = () => {
+        setIsCheckoutModalOpen(true);
+    };
+
+    const handleCheckoutSubmit = (formData: CheckoutFormData) => {
+        if (!businessData) return;
+
+        // Calculate total
+        const total = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+        // Get app name and URL
+        const appName = 'MenuDapur';
+        const appUrl = window.location.origin;
+
+        // Find selected bank account
+        const selectedBankAccount = businessData.bank_accounts?.find(
+            account => account.id === formData.selectedBankAccountId
+        );
+
+        // Format WhatsApp message
+        const message = formatWhatsAppMessage(
+            cartItems,
+            total,
+            formData.customerName,
+            formData.customerPhone,
+            formData.notes,
+            businessData.name,
+            appName,
+            appUrl,
+            selectedBankAccount
+        );
+
+        // Generate WhatsApp URL
+        const whatsappUrl = generateWhatsAppUrl(businessData.whatsapp, message);
+
+        // Open WhatsApp
+        window.open(whatsappUrl, '_blank');
+
+        // Clear cart
+        setCartItems([]);
+        setIsCheckoutModalOpen(false);
+        setIsCartOpen(false);
     };
 
     // Handle 404
@@ -199,6 +246,7 @@ export default function StorePage({ business }: StorePageProps) {
                 onUpdateQuantity={updateQuantity}
                 onClearCart={clearCart}
                 onViewAll={handleViewAll}
+                onCheckout={handleCheckoutClick}
             />
 
             {/* Mobile Cart Button */}
@@ -216,6 +264,7 @@ export default function StorePage({ business }: StorePageProps) {
                 onUpdateQuantity={updateQuantity}
                 onClearCart={clearCart}
                 onViewAll={handleViewAll}
+                onCheckout={handleCheckoutClick}
             />
 
             {/* Menu Detail Modal */}
@@ -224,6 +273,14 @@ export default function StorePage({ business }: StorePageProps) {
                 isOpen={isDetailModalOpen}
                 onClose={() => setIsDetailModalOpen(false)}
                 onAddToCart={addToCart}
+            />
+
+            {/* Checkout Modal */}
+            <CheckoutModal
+                isOpen={isCheckoutModalOpen}
+                onClose={() => setIsCheckoutModalOpen(false)}
+                onSubmit={handleCheckoutSubmit}
+                bankAccounts={businessData.bank_accounts}
             />
         </StoreLayout>
     );
